@@ -1,147 +1,136 @@
+//-----------------------------------------------------Libraries----------------------------------//
+
 #include <Arduino.h>
 #include "PubSubClient.h"
 #include "WiFi.h"
 #include "esp_wpa2.h"
 
-// ... (Vos configurations WiFi et MQTT restent identiques) ...
-#define EAP_IDENTITY "ewan.michellon@etu.univ-amu.fr"
-#define EAP_PASSWORD "!"
-#define EAP_USERNAME "ewan.michellon@etu.univ-amu.fr"
-const char* ssid = "eduroam"; 
-const char *mqtt_broker = "147.94.219.47"; 
+//---------------------------------------------------Wifi and MQTT----------------------------------//
+#define EAP_IDENTITY "" //Id
+#define EAP_PASSWORD ""//Pasword 
+#define EAP_USERNAME ""//Username
+const char* ssid = "";//Wifi SSID
+const char *mqtt_broker = "";//Broker 
 const int mqtt_port = 1883;
 
 // Topics
-const char *topic_I_eff = "courrantefficace"; 
-const char *topic_U_eff = "tensionefficace"; 
-const char *topic_Phase = "dephasage";          
-const char *topic_P_app = "puissanceapparente"; 
-const char *topic_P_act = "puissanceactive";    
+const char *topic_I_eff = "courrantefficace";//RMS current
+const char *topic_U_eff = "tensionefficace"; //RMS voltage
+const char *topic_Phase = "dephasage";//Phase         
+const char *topic_P_app = "puissanceapparente";//Apparent power 
+const char *topic_P_act = "puissanceactive";//Active power     
 
 WiFiClient espClient;
 PubSubClient client(espClient);
 
-//--------------------------------------------------------Capteurs & Calibration--------------------------------------------------------------//
-const int Pin_Voltage = 34; 
-const int Pin_Current = 35; 
+//----------------------------------------------Sensors and Calibration----------------------------------//
+const int Pin_Voltage = 34;//Voltage pin
+const int Pin_Current = 35; //Current pin
 
-// --- CORRECTION 1 : L'INVERSION DE POLARITÉ ---
-// J'ai mis un signe MOINS devant le facteur courant. 
-// Cela inverse mathématiquement le sens du courant pour que la puissance devienne positive.
-// Ajustez 0.0161 selon votre pince (20A/1V ou 30A/1V...)
-const float FACTOR_CURRENT = -0.0161; 
+const float FACTOR_CURRENT = -0.0161;//Current sensor coefficient for calibration
 
-// Ajustez ce facteur avec un multimètre (Tension Réelle / Tension lue par ESP)
-const float FACTOR_VOLTAGE = 0.13; 
+const float FACTOR_VOLTAGE = 0.13;//Voltage sensor coefficient for calibration
 
-// --- CORRECTION 2 : CALIBRATION DE PHASE ---
-// Vous aviez 171°. Après inversion du signe, vous aurez environ 9° (180-171).
-// Mettez ici la valeur de l'erreur résiduelle que vous observez sur une charge résistive.
-// Si le code affiche 9.00°, mettez 9.0 ici pour le remettre à 0.
-const float PHASE_ERROR_OFFSET = 9.0; 
+const float PHASE_ERROR_OFFSET = 9.0;//Phase correction
 
-const int N = 100; // Echantillons
+const int N = 100; // Number of sample
 int Uraw[N]; 
 int Iraw[N]; 
 
-// ... (Le setup reste identique, je le raccourcis pour la lisibilité) ...
+
 void setup() {
   Serial.begin(115200);
+//----------------------------------------------Sensors and Calibration----------------------------//
   pinMode(Pin_Voltage, INPUT);
   pinMode(Pin_Current, INPUT);
-  
-  // Connexion WiFi et MQTT (identique à avant)
+//-------------------------------------------------Wifi and MQTT----------------------------------//
+  //  WiFi and MQTT connection 
   WiFi.disconnect(true);
   WiFi.begin(ssid, WPA2_AUTH_PEAP, EAP_IDENTITY, EAP_USERNAME, EAP_PASSWORD);
   while (WiFi.status() != WL_CONNECTED) delay(500);
   client.setServer(mqtt_broker, mqtt_port);
-  client.setCallback([](char* t, byte* p, unsigned int l){}); // Callback vide lambda
+  client.setCallback([](char* t, byte* p, unsigned int l){});
 }
 
 void loop() {
+//-------------------------------------------------Wifi and MQTT----------------------------------//
   if (!client.connected()) {
     if (client.connect(("esp32-" + String(WiFi.macAddress())).c_str())) {
         Serial.println("MQTT Reconnecté");
     }
   }
   client.loop();
-
+//-------------------------------------------------Measurements----------------------------------//
   // 1. ACQUISITION
   for (int k = 0; k < N; k++) {
-    Uraw[k] = analogRead(Pin_Voltage);
-    Iraw[k] = analogRead(Pin_Current);
+    Uraw[k] = analogRead(Pin_Voltage);//Reading voltage
+    Iraw[k] = analogRead(Pin_Current);//Reading current
     delay(1); 
   }
 
-  // 2. CALCUL DES OFFSETS DC (Moyenne)
+  // 2. Calculation DC Offset 
   long sumU_DC = 0;
   long sumI_DC = 0;
   for (int k = 0; k < N; k++) {
     sumU_DC += Uraw[k];
     sumI_DC += Iraw[k];
   }
-  float offset_U = (float)sumU_DC / N;
-  float offset_I = (float)sumI_DC / N;
+  float offset_U = (float)sumU_DC / N;//Voltage average to measure the offset
+  float offset_I = (float)sumI_DC / N;//Current average to measure the offset
 
-  // 3. CALCULS INSTANTANÉS
+  // 3. Calculation 
   float sumV2 = 0;
   float sumI2 = 0;
   float sumP = 0;
   
   for (int k = 0; k < N; k++) {
-    // Retrait de l'offset DC
+    // Offset removing to have a zero centered sinusoid 
     float u_inst_raw = Uraw[k] - offset_U;
     float i_inst_raw = Iraw[k] - offset_I;
     
-    // Conversion physique (Le signe "-" de FACTOR_CURRENT agit ici)
+    // Physical convertion from ADC to Amps or Volts
     float u_inst_phys = u_inst_raw * FACTOR_VOLTAGE; 
     float i_inst_phys = i_inst_raw * FACTOR_CURRENT; 
     
-    sumV2 += u_inst_phys * u_inst_phys;
-    sumI2 += i_inst_phys * i_inst_phys;
-    sumP  += u_inst_phys * i_inst_phys; // P = U * I (avec le signe corrigé)
+    sumV2 += u_inst_phys * u_inst_phys;//voltage squared to calculate the RMS Value
+    sumI2 += i_inst_phys * i_inst_phys;//Current squared to calculate the RMS Current
+    sumP  += u_inst_phys * i_inst_phys;//Instant power
   }
 
   // Calculs RMS et Puissances
-  float V_rms = sqrt(sumV2 / N);
-  float I_rms = sqrt(sumI2 / N);
-  float P_active = sumP / N; 
-  float P_apparent = V_rms * I_rms;
+  float V_rms = sqrt(sumV2 / N);//RMS value of the voltage
+  float I_rms = sqrt(sumI2 / N);//RMS value of the current
+  float P_active = sumP / N;//Active power value 
+  float P_apparent = V_rms * I_rms;//Apparent power value 
   
-  // Calcul Cos Phi
-  float powerFactor = 0;
-  if (P_apparent > 0.1) { // Evite division par zero si pas de courant
-    powerFactor = P_active / P_apparent;
+  // Determination of Cos(Phi)
+  float powerFactor = 0; 
+  if (P_apparent > 0.1) { // To avoid dividing by zero 
+    powerFactor = P_active / P_apparent;//Calculation of power factor value
   }
   
-  // Clamp mathématique
+  // To avoid maths problems 
   if (powerFactor > 1.0) powerFactor = 1.0;
   if (powerFactor < -1.0) powerFactor = -1.0;
   
-  // Calcul Angle en degrés
+  // Determination phi in degrees 
   float phase_deg = acos(powerFactor) * (180.0 / PI);
+  
+  float corrected_phase = phase_deg - PHASE_ERROR_OFFSET;//phase correction
+  
+  if (corrected_phase < 0) corrected_phase = 0; //To avoid having negative phase
+  
+  // Note: acos does not give the sign (inductive/capacitive) 
+  // To determine whether it's positive or negative, a more complex analysis is needed
+  // But for standard resistive/inductive applications (motors, heating), it is sufficient
 
-  // --- APPLICATION DE LA CORRECTION DE PHASE ---
-  // Si P_active est positif (charge consommatrice), on corrige l'erreur capteur
-  // acos() renvoie toujours positif [0..180]. 
-  // Sur une charge résistive, si vous avez 9°, on soustrait 9°.
-  
-  float corrected_phase = phase_deg - PHASE_ERROR_OFFSET;
-  
-  // On s'assure que la phase reste logique (autour de 0)
-  if (corrected_phase < 0) corrected_phase = 0; // Optionnel : force à 0 si négatif léger
-  
-  // Note : acos ne donne pas le signe (inductif/capacitif). 
-  // Pour savoir si c'est + ou -, il faut une analyse plus complexe, 
-  // mais pour du résistif/inductif standard (moteur, chauffage), c'est suffisant.
-
-  // Affichage Debug
+  // Debug, serial monitor visualisation 
   Serial.println("--- Mesures Corrigées ---");
   Serial.printf("P Active (W) : %.2f\n", P_active);
   Serial.printf("Phase Brute  : %.2f Deg\n", phase_deg);
   Serial.printf("Phase Corrigée: %.2f Deg\n", corrected_phase);
 
-  // Envoi MQTT
+  // MQTT topics sending
   client.publish(topic_U_eff, String(V_rms).c_str());
   client.publish(topic_I_eff, String(I_rms).c_str());
   client.publish(topic_P_act, String(P_active).c_str());
