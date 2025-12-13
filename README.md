@@ -38,7 +38,7 @@ Now let's dive in the mathematics and calculations we went through to determine 
 - First we calculate the RMS value of the voltage and current : <br>
 <img width="538" height="128" alt="image" src="https://github.com/user-attachments/assets/f9a99fb5-b208-40df-82b4-5169d77606bb" /> <br>
 
-he variable n corresponds to the sampling count, which is fixed at 100 for this implementation. <br>
+The variable n corresponds to the sampling count, which is fixed at 100 for this implementation. <br>
 <br>
 - Then we calculate the Active Power and the Apparent Power : <br>
 <img width="813" height="85" alt="image" src="https://github.com/user-attachments/assets/43c2889b-51d4-4ecf-acae-a0315b484fce" /> <br>
