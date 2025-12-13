@@ -47,8 +47,8 @@ The variable n corresponds to the sampling count, which is fixed at 100 for this
 <br>
 These steps form the foundation of our main application logic. For further technical details and implementation specifics, please consult the source code.
 
-
-
+### Limitations 
+The developed instrument successfully measures various power components (Active, Apparent) and phase characteristics. However, the current hardware iteration faces a constraint: the voltage sensor exhibits saturation at inputs exceeding 155V. Consequently, measurements beyond this threshold are clipped and invalid.
 
 
 
