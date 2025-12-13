@@ -46,7 +46,7 @@ Now let's dive in the mathematics and calculations we went through to determine 
 - Finally we calculate the power factor and the phase (we convert it from radian to degrees) : <br>
 <img width="911" height="80" alt="image" src="https://github.com/user-attachments/assets/9ab70849-f22e-4e9c-8e7d-ba1541b560e4" /> <br>
 <br>
-We followed all these steps to build our main code, check the source code for more details. 
+We followed all these steps to build our main code, check the source code for more details. gjjg
 
 
 
