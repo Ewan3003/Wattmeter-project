@@ -1,6 +1,9 @@
 # IOT Wattmeter project 
 ### General presentation 
 
+<img width="642" height="700" alt="6112F44F-CDF7-467A-89FD-0143DD4022C0" src="https://github.com/user-attachments/assets/15c2b193-ed6d-4f23-812b-cccb0293ff23" />
+
+
 The main goal of the poject is to develop a wattmeter using two AC sensors.<br>
 We are using the AC Current Sensor V1.0 from DFRobot see image below. <br> 
 ![AC current sensor](https://www.gotronic.fr/media/cache/resolve/sylius_shop_product_original/media/images-arobases/product/25727.jpg)
@@ -24,8 +27,12 @@ To understand the core logic of this project, visualize the workflow in three di
 
 The initial phase of the project involved validating the signal conditioning circuitry to ensure it could accurately measure the AC component. We conducted independent tests on both sensors by acquiring 100 samples over a 100ms window and plotting the results. Given the standard European grid frequency of 50 Hz, this acquisition window captures exactly five full signal periods. While the voltage sensor performed as expected, the current sensor failed to resolve the signal effectively, yielding output indistinguishable from random noise.<br>
 To solve the problem we made our own signal conditioner : Current and voltage are alternating signals (AC), meaning they oscillate between positive and negative values. However, the ESP32's Analog-to-Digital Converter (ADC) is 'Unsigned,' meaning it can only read strictly positive voltages (between 0V and 3.3V).<br>
-To address this limitation, we modified the electronics of the current clamp by implementing a voltage divider to create a DC offset. This shifts the signal by 1.65V (the midpoint of the 0V-3.3V range). This was achieved using two identical resistors connected between the 3.3V rail and Ground (GND), along with a capacitor to stabilize this offset. See image below <br>
+To address this limitation, we modified the electronics of the current clamp by implementing a voltage divider to create a DC offset. This shifts the signal by 1.65V (the midpoint of the 0V-3.3V range). This was achieved using two identical resistors connected between the 3.3V rail and Ground (GND), along with a capacitor to stabilize this offset. <br>
+Schematic : <br>
 <img width="432" height="253" alt="Screenshot 2025-12-13 at 17 15 25" src="https://github.com/user-attachments/assets/53c49e2f-41d0-44a2-a840-03a1bce0de12" /> <br>
+Picture : <br>
+<img width="356" height="550" alt="F45DF6CF-59FB-48FB-80AB-43F0C10407D8" src="https://github.com/user-attachments/assets/f1b17027-c29d-4251-bc40-52e1bbab74f3" /> <br>
+
 The DC offset introduced by the signal conditioning circuit is digitally subtracted to restore the zero-centered sinusoidal waveform.
 
 ### Analog to digital converter (ADC) 
